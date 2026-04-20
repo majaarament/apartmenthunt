@@ -1,0 +1,738 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Amsterdam Apartment Hunter</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --primary: #f58cb6;
+            --primary-dark: #ec6c9b;
+            --secondary: #9fd8d0;
+            --accent: #c9b6ff;
+            --danger: #ef89a5;
+            --bg: #fff7fb;
+            --bg-light: rgba(255, 255, 255, 0.84);
+            --bg-soft: #fff1f7;
+            --border: #f1d3e3;
+            --text: #5b4864;
+            --text-muted: #947d92;
+            --shadow: 0 22px 44px rgba(232, 168, 204, 0.18);
+            --shadow-soft: 0 14px 28px rgba(226, 187, 210, 0.16);
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background:
+                radial-gradient(circle at top left, rgba(255, 206, 229, 0.85), transparent 30%),
+                radial-gradient(circle at top right, rgba(210, 233, 255, 0.75), transparent 28%),
+                linear-gradient(180deg, #fff9fc 0%, #fff3f8 52%, #fdf8ff 100%);
+            color: var(--text);
+            line-height: 1.6;
+            min-height: 100vh;
+        }
+
+        #root {
+            min-height: 100vh;
+            position: relative;
+        }
+
+        #root::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            pointer-events: none;
+            background:
+                radial-gradient(circle at 15% 20%, rgba(255, 183, 212, 0.35), transparent 18%),
+                radial-gradient(circle at 85% 12%, rgba(198, 219, 255, 0.45), transparent 20%),
+                radial-gradient(circle at 70% 78%, rgba(226, 199, 255, 0.28), transparent 18%);
+            z-index: -1;
+        }
+
+        .container {
+            max-width: 1240px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        /* Header */
+        header {
+            position: relative;
+            background: linear-gradient(135deg, rgba(255, 240, 247, 0.96), rgba(245, 245, 255, 0.92));
+            border-bottom: 1px solid rgba(241, 211, 227, 0.8);
+            box-shadow: var(--shadow-soft);
+            padding: 28px 0 32px;
+            margin-bottom: 34px;
+            overflow: hidden;
+        }
+
+        header::after {
+            content: '';
+            position: absolute;
+            inset: auto -8% -64px auto;
+            width: 240px;
+            height: 240px;
+            border-radius: 50%;
+            background: radial-gradient(circle, rgba(255, 183, 212, 0.45), transparent 68%);
+        }
+
+        header h1 {
+            position: relative;
+            z-index: 1;
+            font-family: 'DM Serif Display', serif;
+            font-size: clamp(2.2rem, 4vw, 3.4rem);
+            font-weight: 400;
+            letter-spacing: 0.02em;
+            background: linear-gradient(135deg, #e76fa7, #a589ff 56%, #77cfd3);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        header p {
+            position: relative;
+            z-index: 1;
+            color: var(--text-muted);
+            margin-top: 8px;
+            font-size: 0.98rem;
+            max-width: 640px;
+        }
+
+        /* Stats Grid */
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+            gap: 18px;
+            margin-bottom: 28px;
+        }
+
+        .stat-card {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.92), rgba(255, 246, 251, 0.92));
+            border: 1px solid var(--border);
+            border-radius: 24px;
+            padding: 22px;
+            box-shadow: var(--shadow-soft);
+            backdrop-filter: blur(12px);
+            transition: transform 0.22s ease, box-shadow 0.22s ease, border-color 0.22s ease;
+        }
+
+        .stat-card:hover {
+            border-color: rgba(236, 108, 155, 0.45);
+            transform: translateY(-3px);
+            box-shadow: var(--shadow);
+        }
+
+        .stat-card .label {
+            color: var(--text-muted);
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.14em;
+            margin-bottom: 8px;
+        }
+
+        .stat-card .value {
+            font-size: 32px;
+            font-weight: 800;
+            color: var(--primary);
+        }
+
+        .stat-card .subtext {
+            color: var(--text-muted);
+            font-size: 12px;
+            margin-top: 8px;
+        }
+
+        /* Controls */
+        .controls {
+            display: flex;
+            gap: 12px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            background: linear-gradient(135deg, var(--primary), var(--accent));
+            color: #fff;
+            border: none;
+            padding: 13px 22px;
+            border-radius: 999px;
+            font-size: 14px;
+            font-weight: 700;
+            cursor: pointer;
+            transition: transform 0.2s ease, box-shadow 0.2s ease, filter 0.2s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            box-shadow: 0 12px 24px rgba(236, 108, 155, 0.22);
+        }
+
+        button:hover {
+            filter: saturate(1.06) brightness(1.02);
+            transform: translateY(-1px);
+            box-shadow: 0 16px 28px rgba(236, 108, 155, 0.28);
+        }
+
+        button:disabled {
+            background: linear-gradient(135deg, #e6d6e2, #ddd5e8);
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        button.secondary {
+            background: rgba(255, 255, 255, 0.86);
+            border: 1px solid var(--border);
+            color: var(--text);
+            box-shadow: none;
+        }
+
+        button.secondary:hover {
+            border-color: rgba(236, 108, 155, 0.45);
+            background: linear-gradient(135deg, rgba(255, 232, 242, 0.95), rgba(246, 240, 255, 0.98));
+            color: var(--primary-dark);
+        }
+
+        .filter-input {
+            background: rgba(255, 255, 255, 0.9);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px 16px;
+            border-radius: 999px;
+            font-size: 14px;
+            min-width: min(320px, 100%);
+            box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.8);
+        }
+
+        .filter-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .filter-input:focus,
+        textarea:focus {
+            outline: none;
+            border-color: rgba(236, 108, 155, 0.58);
+            box-shadow: 0 0 0 4px rgba(245, 140, 182, 0.14);
+        }
+
+        /* Loading & Status */
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-muted);
+        }
+
+        .spinner {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid var(--border);
+            border-top-color: var(--primary);
+            border-radius: 50%;
+            animation: spin 0.6s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid var(--border);
+            border-left: 4px solid var(--secondary);
+            padding: 16px 20px;
+            border-radius: 18px;
+            max-width: 400px;
+            animation: slideIn 0.3s ease;
+            box-shadow: var(--shadow);
+        }
+
+        @keyframes slideIn {
+            from {
+                transform: translateX(400px);
+                opacity: 0;
+            }
+            to {
+                transform: translateX(0);
+                opacity: 1;
+            }
+        }
+
+        /* Listings Table */
+        .listings-container {
+            background: rgba(255, 255, 255, 0.86);
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            overflow: hidden;
+            box-shadow: var(--shadow);
+            backdrop-filter: blur(14px);
+        }
+
+        .listings-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .listings-table thead {
+            background: linear-gradient(135deg, rgba(255, 234, 245, 0.95), rgba(241, 239, 255, 0.95));
+            border-bottom: 1px solid var(--border);
+        }
+
+        .listings-table th {
+            padding: 15px;
+            text-align: left;
+            font-weight: 700;
+            font-size: 12px;
+            text-transform: uppercase;
+            letter-spacing: 0.12em;
+            color: var(--text-muted);
+        }
+
+        .listings-table td {
+            padding: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .listings-table tr:hover {
+            background: rgba(255, 236, 246, 0.68);
+        }
+
+        .listing-address {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        .listing-platform {
+            display: inline-block;
+            background: linear-gradient(135deg, rgba(245, 140, 182, 0.18), rgba(201, 182, 255, 0.24));
+            color: var(--primary-dark);
+            padding: 6px 10px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 700;
+            border: 1px solid rgba(236, 108, 155, 0.16);
+        }
+
+        .rent {
+            font-weight: 800;
+            color: var(--secondary);
+            font-size: 16px;
+        }
+
+        .commute {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .commute.viable {
+            color: var(--secondary);
+        }
+
+        .commute.warning {
+            color: #f59e0b;
+        }
+
+        .commute.danger {
+            color: var(--danger);
+        }
+
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+            background: linear-gradient(180deg, rgba(255, 248, 252, 0.82), rgba(255, 244, 249, 0.95));
+        }
+
+        .empty-state svg {
+            width: 80px;
+            height: 80px;
+            margin-bottom: 20px;
+            opacity: 0.5;
+        }
+
+        .empty-state h3 {
+            font-size: 18px;
+            margin-bottom: 10px;
+            color: var(--text);
+        }
+
+        /* Modal */
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(111, 84, 118, 0.22);
+            backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(255, 245, 250, 0.98));
+            border: 1px solid var(--border);
+            border-radius: 28px;
+            padding: 30px;
+            max-width: 600px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow);
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            border-bottom: 1px solid var(--border);
+            padding-bottom: 15px;
+        }
+
+        .modal-header h2 {
+            margin: 0;
+            font-family: 'DM Serif Display', serif;
+            font-size: 2rem;
+            color: var(--primary-dark);
+        }
+
+        .modal-close {
+            background: none;
+            border: none;
+            color: var(--text-muted);
+            font-size: 24px;
+            cursor: pointer;
+            padding: 0;
+            width: 30px;
+            height: 30px;
+            box-shadow: none;
+        }
+
+        .modal-close:hover {
+            color: var(--primary-dark);
+            background: none;
+            box-shadow: none;
+        }
+
+        textarea {
+            width: 100%;
+            min-height: 100px;
+            background: rgba(255, 255, 255, 0.92);
+            border: 1px solid var(--border);
+            color: var(--text);
+            padding: 12px 14px;
+            border-radius: 18px;
+            margin-top: 10px;
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            font-size: 13px;
+        }
+
+        /* Responsive */
+        @media (max-width: 768px) {
+            header {
+                padding: 24px 0 28px;
+            }
+
+            .listings-table {
+                font-size: 12px;
+            }
+
+            .listings-table th,
+            .listings-table td {
+                padding: 10px;
+            }
+
+            .stats-grid {
+                grid-template-columns: 1fr 1fr;
+            }
+
+            .container {
+                padding: 18px;
+            }
+
+            .filter-input {
+                min-width: 100%;
+            }
+        }
+
+        @media (max-width: 560px) {
+            .stats-grid {
+                grid-template-columns: 1fr;
+            }
+
+            header h1 {
+                font-size: 2rem;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+    <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    
+    <script type="text/babel">
+        const { useState, useEffect } = React;
+
+        function formatCurrency(value) {
+            return Number.isFinite(value) ? `€${Math.round(value)}` : '—';
+        }
+
+        function formatMinutes(value) {
+            return Number.isFinite(value) ? `${Math.round(value)}min` : '—';
+        }
+
+        function App() {
+            const [listings, setListings] = useState([]);
+            const [stats, setStats] = useState(null);
+            const [loading, setLoading] = useState(false);
+            const [filter, setFilter] = useState('');
+            const [selectedListing, setSelectedListing] = useState(null);
+            const [toast, setToast] = useState(null);
+
+            // Load listings on mount
+            useEffect(() => {
+                fetchListings();
+                fetchStats();
+            }, []);
+
+            // Auto-hide toast
+            useEffect(() => {
+                if (toast) {
+                    const timer = setTimeout(() => setToast(null), 3000);
+                    return () => clearTimeout(timer);
+                }
+            }, [toast]);
+
+            async function fetchListings() {
+                try {
+                    const res = await fetch('/api/listings');
+                    const data = await res.json();
+                    setListings(data);
+                } catch (error) {
+                    showToast('Failed to load listings');
+                }
+            }
+
+            async function fetchStats() {
+                try {
+                    const res = await fetch('/api/stats');
+                    const data = await res.json();
+                    setStats(data);
+                } catch (error) {
+                    console.error('Stats error:', error);
+                }
+            }
+
+            async function handleScrape() {
+                setLoading(true);
+                try {
+                    const res = await fetch('/api/scrape', { method: 'POST' });
+                    const data = await res.json();
+                    showToast(`✅ Found ${data.totalScraped} listings`);
+                    fetchListings();
+                    fetchStats();
+                } catch (error) {
+                    showToast('❌ Scrape failed: ' + error.message);
+                } finally {
+                    setLoading(false);
+                }
+            }
+
+            async function handleExclude(id) {
+                try {
+                    await fetch(`/api/listings/${id}`, {
+                        method: 'PUT',
+                        headers: { 'Content-Type': 'application/json' },
+                        body: JSON.stringify({ is_excluded: 1 })
+                    });
+                    fetchListings();
+                    showToast('Listing excluded');
+                } catch (error) {
+                    showToast('Error updating listing');
+                }
+            }
+
+            function showToast(message) {
+                setToast(message);
+            }
+
+            const filteredListings = listings.filter(l =>
+                l.address.toLowerCase().includes(filter.toLowerCase())
+            );
+
+            return (
+                <>
+                    <header>
+                        <div className="container">
+                            <h1>🏘️ Majas apartment hunt</h1>
+                            <p>Move-in: July 1st, 2026 • Target: Science Park (22min commute max)</p>
+                        </div>
+                    </header>
+
+                    <div className="container">
+                        {/* Stats */}
+                        {stats && (
+                            <div className="stats-grid">
+                                <div className="stat-card">
+                                    <div className="label">Total Listings</div>
+                                    <div className="value">{stats.total_listings}</div>
+                                </div>
+                                <div className="stat-card">
+                                    <div className="label">Avg Rent</div>
+                                    <div className="value">{formatCurrency(stats.avg_rent)}</div>
+                                </div>
+                                <div className="stat-card">
+                                    <div className="label">Avg Commute</div>
+                                    <div className="value">{formatMinutes(stats.avg_commute)}</div>
+                                </div>
+                                <div className="stat-card">
+                                    <div className="label">Price Range</div>
+                                    <div className="value">
+                                        {Number.isFinite(stats.min_rent) && Number.isFinite(stats.max_rent)
+                                            ? `€${stats.min_rent}-${stats.max_rent}`
+                                            : '—'}
+                                    </div>
+                                </div>
+                            </div>
+                        )}
+
+                        {/* Controls */}
+                        <div className="controls">
+                            <button onClick={handleScrape} disabled={loading}>
+                                {loading ? (
+                                    <>
+                                        <span className="spinner"></span>
+                                        Scraping...
+                                    </>
+                                ) : (
+                                    <>🔍 Scrape Listings</>
+                                )}
+                            </button>
+                            <input
+                                type="text"
+                                className="filter-input"
+                                placeholder="Filter by address..."
+                                value={filter}
+                                onChange={(e) => setFilter(e.target.value)}
+                            />
+                            <button className="secondary" onClick={fetchListings}>
+                                ↻ Refresh
+                            </button>
+                        </div>
+
+                        {/* Listings Table */}
+                        {filteredListings.length === 0 ? (
+                            <div className="listings-container">
+                                <div className="empty-state">
+                                    <h3>No listings found</h3>
+                                    <p>Start by clicking "Scrape Listings" to find apartments</p>
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="listings-container">
+                                <table className="listings-table">
+                                    <thead>
+                                        <tr>
+                                            <th>Address</th>
+                                            <th>Platform</th>
+                                            <th>Rent</th>
+                                            <th>Bedrooms</th>
+                                            <th>Commute</th>
+                                            <th>Actions</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        {filteredListings.map((listing) => (
+                                            <tr key={listing.id}>
+                                                <td>
+                                                    <a href={listing.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)', textDecoration: 'none' }}>
+                                                        {listing.address}
+                                                    </a>
+                                                </td>
+                                                <td>
+                                                    <span className="listing-platform">{listing.platform}</span>
+                                                </td>
+                                                <td>
+                                                    <span className="rent">€{listing.rent}</span>
+                                                </td>
+                                                <td>{listing.bedrooms || '-'}</td>
+                                                <td>
+                                                    <div className="commute viable">
+                                                        🚴 {listing.commute_time}min
+                                                    </div>
+                                                </td>
+                                                <td>
+                                                    <button className="secondary" onClick={() => setSelectedListing(listing)}>
+                                                        View
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                        ))}
+                                    </tbody>
+                                </table>
+                            </div>
+                        )}
+                    </div>
+
+                    {/* Listing Detail Modal */}
+                    {selectedListing && (
+                        <div className="modal" onClick={() => setSelectedListing(null)}>
+                            <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+                                <div className="modal-header">
+                                    <h2>{selectedListing.address}</h2>
+                                    <button className="modal-close" onClick={() => setSelectedListing(null)}>×</button>
+                                </div>
+                                <p><strong>Platform:</strong> {selectedListing.platform}</p>
+                                <p><strong>Rent:</strong> €{selectedListing.rent}/month</p>
+                                <p><strong>Bedrooms:</strong> {selectedListing.bedrooms || 'Not specified'}</p>
+                                <p><strong>Commute:</strong> {selectedListing.commute_time} min</p>
+                                <p><strong>Posted:</strong> {new Date(selectedListing.posted_at).toLocaleDateString()}</p>
+                                <p>
+                                    <strong>URL:</strong> <a href={selectedListing.url} target="_blank" rel="noopener noreferrer" style={{ color: 'var(--primary)' }}>
+                                        {selectedListing.url.substring(0, 50)}...
+                                    </a>
+                                </p>
+                                <p><strong>Notes:</strong></p>
+                                <textarea defaultValue={selectedListing.notes || ''} />
+                                <div style={{ marginTop: '20px', display: 'flex', gap: '10px' }}>
+                                    <button onClick={() => {
+                                        handleExclude(selectedListing.id);
+                                        setSelectedListing(null);
+                                    }}>Exclude Listing</button>
+                                    <button className="secondary" onClick={() => setSelectedListing(null)}>Close</button>
+                                </div>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* Toast */}
+                    {toast && (
+                        <div className="toast">
+                            {toast}
+                        </div>
+                    )}
+                </>
+            );
+        }
+
+        ReactDOM.render(<App />, document.getElementById('root'));
+    </script>
+</body>
+</html>
