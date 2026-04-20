@@ -37,8 +37,13 @@ module.exports = {
   platforms: {
     funda: {
       enabled: true,
-      url: 'https://www.funda.nl/en/zoeken/huur/',
+      url: 'https://www.funda.nl/en/huur/amsterdam/',
       name: 'Funda.nl'
+    },
+    pararius: {
+      enabled: true,
+      url: 'https://www.pararius.com/apartments/amsterdam/apartment',
+      name: 'Pararius'
     },
     kamernet: {
       enabled: true,

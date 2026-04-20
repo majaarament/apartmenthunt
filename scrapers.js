@@ -1,5 +1,6 @@
 const axios = require('axios');
 const cheerio = require('cheerio');
+const crypto = require('crypto');
 
 const DEFAULT_HEADERS = {
   'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/135.0.0.0 Safari/537.36',
@@ -10,7 +11,7 @@ const REQUEST_TIMEOUT_MS = 15000;
 
 // Helper to generate unique listing ID
 function generateId(platform, url) {
-  return `${platform}_${Buffer.from(url).toString('base64').substring(0, 20)}`;
+  return `${platform}_${crypto.createHash('sha1').update(String(url)).digest('hex').slice(0, 16)}`;
 }
 
 async function fetchHtml(url, extraConfig = {}) {
@@ -32,6 +33,13 @@ function parseJson(text) {
   } catch (error) {
     return null;
   }
+}
+
+function normalizeWhitespace(text) {
+  return String(text || '')
+    .replace(/\u00a0/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
 }
 
 function extractNextData(html) {
@@ -103,6 +111,10 @@ function buildAbsoluteUrl(origin, path) {
   return path.startsWith('http') ? path : `${origin}${path}`;
 }
 
+function buildJinaMirrorUrl(url) {
+  return `https://r.jina.ai/http://${String(url).replace(/^https?:\/\//, '')}`;
+}
+
 function buildKamernetListingUrl(item) {
   if (!item?.listingId || !item?.streetSlug || !item?.citySlug) {
     return 'https://kamernet.nl/en/for-rent/apartment-amsterdam';
@@ -123,6 +135,127 @@ function parseMarktplaatsAddress(title, region = 'Amsterdam') {
 function parseBedroomCount(value) {
   const parsed = extractNumericValue(value);
   return parsed && parsed > 0 ? parsed : null;
+}
+
+function extractFundaRent(text) {
+  const match = text.match(/€\s*([\d.,]+)\s*(?:\/maand|p\/mo\.|per month|per maand)/i);
+  return match ? extractNumericValue(match[1]) : null;
+}
+
+function extractFundaBedrooms(text) {
+  const explicitMatch = text.match(/(\d+)\s*(?:bedrooms?|slaapkamers?)/i);
+  if (explicitMatch) {
+    return parseBedroomCount(explicitMatch[1]);
+  }
+
+  const compactMatch = text.match(/(\d+)\s*m²\s*(\d+)\s*(?:[A-G](?:\+{1,3})?)\b/i);
+  if (compactMatch) {
+    return parseBedroomCount(compactMatch[2]);
+  }
+
+  return null;
+}
+
+function extractFundaAddress(text) {
+  const match = text.match(/([A-Za-zÀ-ÿ0-9.'’\-/ ]+\d+[A-Za-z0-9\-]*\s+\d{4}\s?[A-Z]{2}\s+Amsterdam)\b/i);
+  return match ? normalizeWhitespace(match[1]) : '';
+}
+
+function findListingContextText($, element) {
+  let current = $(element);
+
+  while (current.length) {
+    const text = normalizeWhitespace(current.text());
+    if (text.includes('€') && text.length >= 20 && text.length <= 1400) {
+      return text;
+    }
+
+    current = current.parent();
+  }
+
+  return '';
+}
+
+function parseFundaListings(html) {
+  const $ = cheerio.load(html);
+  const listingLinks = $('a[href*="/detail/huur/"], a[href*="/detail/koophuur/"]').toArray();
+
+  return uniqueById(
+    listingLinks
+      .map((link) => {
+        const href = $(link).attr('href');
+        const url = buildAbsoluteUrl('https://www.funda.nl', href);
+        const contextText = findListingContextText($, link);
+        const rawAddress = normalizeWhitespace($(link).text());
+        const address = !rawAddress || /eyecatcher/i.test(rawAddress)
+          ? extractFundaAddress(contextText)
+          : rawAddress;
+        const rent = extractFundaRent(contextText);
+
+        if (!href || !address || !rent || /eyecatcher/i.test(address)) {
+          return null;
+        }
+
+        return {
+          id: generateId('funda', url),
+          platform: 'Funda.nl',
+          address,
+          rent,
+          bedrooms: extractFundaBedrooms(contextText),
+          url,
+          posted_at: new Date().toISOString()
+        };
+      })
+      .filter((listing) => listing && /amsterdam/i.test(listing.address))
+  );
+}
+
+function cleanParariusTitle(title) {
+  return normalizeWhitespace(title).replace(/^(Flat|Apartment|House|Room)\s+/i, '');
+}
+
+function cleanParariusAddressLine(line) {
+  return normalizeWhitespace(line).replace(/\s*\([^)]*\)\s*$/, '');
+}
+
+function parseParariusListings(markdown) {
+  const blocks = String(markdown || '').split(/\n###\s+\[/).slice(1);
+
+  return uniqueById(
+    blocks
+      .map((block) => {
+        const headerMatch = block.match(/^([^\]]+)\]\((https:\/\/www\.pararius\.com\/[^)\s]+)\)/);
+        if (!headerMatch) return null;
+
+        const title = cleanParariusTitle(headerMatch[1]);
+        const url = headerMatch[2];
+        const remainder = block.slice(headerMatch[0].length);
+        const lines = remainder
+          .split('\n')
+          .map((line) => normalizeWhitespace(line))
+          .filter(Boolean);
+
+        const addressLine = lines.find((line) => /\d{4}\s?[A-Z]{2}\s+Amsterdam\b/i.test(line));
+        const rentLine = lines.find((line) => /€\s*[\d.,]+\s*(?:pcm|per month)/i.test(line));
+        const roomsLine = lines.find((line) => /\*\s*\d+\s*rooms?/i.test(line));
+        const rent = extractNumericValue(rentLine);
+
+        if (!title || !url || !addressLine || !rent) {
+          return null;
+        }
+
+        return {
+          id: generateId('pararius', url),
+          platform: 'Pararius',
+          address: `${title}, ${cleanParariusAddressLine(addressLine)}`,
+          rent,
+          bedrooms: parseBedroomCount(roomsLine),
+          url,
+          posted_at: new Date().toISOString()
+        };
+      })
+      .filter((listing) => listing && /amsterdam/i.test(listing.address))
+  );
 }
 
 function parseMarktplaatsListings(html) {
@@ -197,20 +330,61 @@ function findHousingAnywhereResults(node, seen = new Set()) {
 async function scrapeFunda() {
   try {
     console.log('📍 Scraping Funda.nl...');
-    const html = await fetchHtml('https://www.funda.nl/en/zoeken/huur/');
+    const html = await fetchHtml('https://www.funda.nl/en/huur/amsterdam/');
 
     if (
       html.includes('__akam_recaptcha_validate') ||
-      html.includes('Je bent bijna op de pagina die je zoekt')
+      html.includes('Je bent bijna op de pagina die je zoekt') ||
+      html.includes('We houden ons platform graag veilig en spamvrij')
     ) {
-      console.warn('  ! Funda returned a CAPTCHA page; skipping this source for now.');
+      console.warn('  ! Funda returned a CAPTCHA page; unable to scrape listings from this machine right now.');
       return [];
     }
 
-    console.warn('  ! Funda changed structure without exposing a stable feed; skipping this source for now.');
-    return [];
+    const listings = parseFundaListings(html).filter((listing) => listing.rent > 0);
+
+    if (listings.length === 0) {
+      console.warn('  ! Funda loaded, but no listings matched the current parser.');
+      return [];
+    }
+
+    console.log(`  ✓ Found ${listings.length} listings on Funda`);
+    return listings;
   } catch (error) {
     console.error('  ✗ Funda scrape error:', error.message);
+    return [];
+  }
+}
+
+// PARARIUS SCRAPER
+async function scrapePararius() {
+  try {
+    console.log('📍 Scraping Pararius...');
+
+    const urls = [
+      'https://www.pararius.com/apartments/amsterdam/apartment'
+    ];
+
+    const markdownPages = await Promise.all(
+      urls.map((url) => fetchHtml(buildJinaMirrorUrl(url), {
+        headers: {
+          'Accept': 'text/plain,text/markdown;q=0.9,*/*;q=0.8'
+        }
+      }))
+    );
+
+    const listings = uniqueById(markdownPages.flatMap(parseParariusListings))
+      .filter((listing) => listing.rent > 0);
+
+    if (listings.length === 0) {
+      console.warn('  ! Pararius loaded, but no listings matched the current parser.');
+      return [];
+    }
+
+    console.log(`  ✓ Found ${listings.length} listings on Pararius`);
+    return listings;
+  } catch (error) {
+    console.error('  ✗ Pararius scrape error:', error.message);
     return [];
   }
 }
@@ -339,14 +513,15 @@ function filterListings(listings, criteria = {}) {
 async function scrapeAllPlatforms() {
   console.log('🔄 Starting multi-platform scrape...\n');
   
-  const [funda, kamernet, marktplaats, housing] = await Promise.all([
+  const [funda, pararius, kamernet, marktplaats, housing] = await Promise.all([
     scrapeFunda(),
+    scrapePararius(),
     scrapeKamernet(),
     scrapeMarktplaats(),
     scrapeHousingAnywhere()
   ]);
 
-  const allListings = [...funda, ...kamernet, ...marktplaats, ...housing];
+  const allListings = [...funda, ...pararius, ...kamernet, ...marktplaats, ...housing];
   const filtered = filterListings(allListings);
 
   console.log(`\n✅ Scrape complete: ${filtered.length} listings after filtering\n`);
@@ -357,6 +532,7 @@ async function scrapeAllPlatforms() {
 module.exports = {
   scrapeAllPlatforms,
   scrapeFunda,
+  scrapePararius,
   scrapeKamernet,
   scrapeMarktplaats,
   scrapeHousingAnywhere,
